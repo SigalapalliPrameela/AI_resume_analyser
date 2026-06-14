@@ -1,0 +1,31 @@
+
+----------Resume-----
+          |
+          |
+          >resume text extraction------>skills extraction--
+                                                            |
+
+------Job decription input --------->Skill comparison
+                        |
+                        |
+Dashboard               Ats score
+                        |
+                    Skill gap detetection
+                        |
+                    missing skils are displayed
+                        |
+                    suggestions
+
+Flowchart
+
+resume_analyser/
+|
+|---app.py          #flask backend applcation
+|---skillls.py       #code to analyse skills
+|---requirements.txt  #libraries required
+|---templates/  
+    |---index.html    #frontend ui
+|---static/
+          |---style.css    #css file for frontend{styling part for interface}
+|
+|----uploads    

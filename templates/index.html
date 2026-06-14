@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Resume Analyser</title>
+    <link rel="stylesheet" href="/static/style.css">
+       
+</head>
+<body>
+    <div class="container">
+        <h1>Resume Analyser With Skill Gap Detection</h1>
+        <form method="POST" enctype="multipart/form-data">
+            <label for="job_description" style="display:none">Job Description</label>
+            <textarea id="job_description" name="job_description" placeholder="Paste the Job Description here..." required></textarea>
+
+            <div style="display:flex;gap:12px;align-items:center">
+                <input id="resume" type="file" name="resume" accept=".pdf,.docx" required>
+                <div class="files" id="fileList" aria-live="polite"></div>
+            </div>
+
+            <button type="submit">Analyze Resume</button>
+        </form>
+
+        {% if result %}
+            {% if result.error %}
+                <div class="error">{{ result.error }}</div>
+            {% else %}
+                <div class="card">
+                    <h2>Match Score: {{ result.score }}%</h2>
+
+                    <h3>Uploaded file</h3>
+                    <p>{{ result.filename }}</p>
+
+                    <h3>Resume skills</h3>
+                    {% if result.resume_skills %}
+                        <p>{{ result.resume_skills | join(', ') }}</p>
+                    {% else %}
+                        <p><em>No skills detected in resume.</em></p>
+                    {% endif %}
+
+                    <h3>Job description skills</h3>
+                    {% if result.jd_skills %}
+                        <p>{{ result.jd_skills | join(', ') }}</p>
+                    {% else %}
+                        <p><em>No skills detected in job description.</em></p>
+                    {% endif %}
+
+                    <h3>Missing skills</h3>
+                    {% if result.missing_skills %}
+                        <ul>
+                        {% for s in result.missing_skills %}
+                            <li>{{ s }}</li>
+                        {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p><em>None — your resume covers the listed skills.</em></p>
+                    {% endif %}
+                </div>
+            {% endif %}
+        {% endif %}
+    </div>
+
+    <script>
+        // show selected file name(s)
+        const fileInput = document.getElementById('resume');
+        const fileList = document.getElementById('fileList');
+        if (fileInput) {
+            fileInput.addEventListener('change', (e) => {
+                const files = Array.from(e.target.files || []);
+                if (files.length === 0) {
+                    fileList.innerHTML = '';
+                    return;
+                }
+                fileList.innerHTML = files.map(f => `<p>${f.name}</p>`).join('');
+            });
+        }
+    </script>
+</body>
+</html>
