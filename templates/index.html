@@ -1,76 +1,407 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <title>Resume Analyser</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Resume Analyser & ATS Optimizer</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Custom Styles -->
     <link rel="stylesheet" href="/static/style.css">
-       
 </head>
-<body>
-    <div class="container">
-        <h1>Resume Analyser With Skill Gap Detection</h1>
-        <form method="POST" enctype="multipart/form-data">
-            <label for="job_description" style="display:none">Job Description</label>
-            <textarea id="job_description" name="job_description" placeholder="Paste the Job Description here..." required></textarea>
+<body class="{% if result %}has-results{% endif %}">
 
-            <div style="display:flex;gap:12px;align-items:center">
-                <input id="resume" type="file" name="resume" accept=".pdf,.docx" required>
-                <div class="files" id="fileList" aria-live="polite"></div>
-            </div>
+    <header class="app-header">
+        <div class="logo-container">
+            <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+            </svg>
+            <span class="logo-text">ATS<span class="highlight">Optimizer</span></span>
+        </div>
+        <p class="subtitle">AI-powered Skill Gap Detection & Formatting Analysis</p>
+    </header>
 
-            <button type="submit">Analyze Resume</button>
-        </form>
+    <main class="dashboard-container">
+        <!-- Input Form Section -->
+        <section class="card form-card">
+            <h2 class="section-title">
+                <svg class="title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                    <polyline points="10 9 9 9 8 9"></polyline>
+                </svg>
+                Upload & Analyse
+            </h2>
+            <form id="analyseForm" method="POST" enctype="multipart/form-data">
+                <div class="form-group">
+                    <label for="job_description">Job Description</label>
+                    <textarea id="job_description" name="job_description" placeholder="Paste the target job description here to identify matching keywords and semantic context..." required>{% if result and result.jd_text %}{{ result.jd_text }}{% endif %}</textarea>
+                </div>
 
+                <div class="form-group">
+                    <label>Resume File</label>
+                    <div class="upload-dropzone" id="dropzone">
+                        <input id="resume" type="file" name="resume" accept=".pdf,.docx" required>
+                        <div class="dropzone-content">
+                            <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="17 8 12 3 7 8"></polyline>
+                                <line x1="12" y1="3" x2="12" y2="15"></line>
+                            </svg>
+                            <p class="main-text">Drag & drop your resume file</p>
+                            <p class="sub-text">Supports PDF or DOCX format</p>
+                        </div>
+                        <div class="dropzone-file" id="fileList" aria-live="polite">
+                            {% if result and result.filename %}
+                                <div class="file-badge">
+                                    <svg class="file-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                        <polyline points="14 2 14 8 20 8"></polyline>
+                                    </svg>
+                                    <span>{{ result.filename }}</span>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" id="submitBtn">
+                    <span class="btn-text">Analyse Resume</span>
+                    <span class="spinner" id="btnSpinner"></span>
+                </button>
+            </form>
+        </section>
+
+        <!-- Results Dashboard Section -->
         {% if result %}
             {% if result.error %}
-                <div class="error">{{ result.error }}</div>
+                <section class="card error-card">
+                    <div class="error-header">
+                        <svg class="error-icon" viewBox="0 0 24 24" fill="none" stroke="#f43f5e" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="12" y1="8" x2="12" y2="12"></line>
+                            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                        </svg>
+                        <h3>Analysis Failed</h3>
+                    </div>
+                    <p class="error-msg">{{ result.error }}</p>
+                </section>
             {% else %}
-                <div class="card">
-                    <h2>Match Score: {{ result.score }}%</h2>
+                <section class="results-container">
+                    <!-- Main Score Summary Card -->
+                    <div class="card score-card">
+                        <div class="score-dial-container">
+                            <svg class="progress-ring" width="160" height="160">
+                                <circle class="progress-ring__circle-bg" stroke="rgba(255, 255, 255, 0.05)" stroke-width="12" fill="transparent" r="70" cx="80" cy="80"/>
+                                <circle class="progress-ring__circle" stroke="url(#scoreGradient)" stroke-width="12" stroke-linecap="round" fill="transparent" r="70" cx="80" cy="80"
+                                        style="stroke-dasharray: 439.8; stroke-dashoffset: {{ 439.8 - (result.score / 100) * 439.8 }}; transform: rotate(-90deg); transform-origin: 50% 50%;"/>
+                                <defs>
+                                    <linearGradient id="scoreGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        {% if result.score < 50 %}
+                                            <stop offset="0%" stop-color="#f43f5e" />
+                                            <stop offset="100%" stop-color="#fda4af" />
+                                        {% elif result.score < 75 %}
+                                            <stop offset="0%" stop-color="#f59e0b" />
+                                            <stop offset="100%" stop-color="#fde047" />
+                                        {% else %}
+                                            <stop offset="0%" stop-color="#10b981" />
+                                            <stop offset="100%" stop-color="#6ee7b7" />
+                                        {% endif %}
+                                    </linearGradient>
+                                </defs>
+                            </svg>
+                            <div class="score-text">
+                                <span class="score-val">{{ result.score }}</span>
+                                <span class="score-pct">%</span>
+                            </div>
+                        </div>
 
-                    <h3>Uploaded file</h3>
-                    <p>{{ result.filename }}</p>
+                        <div class="score-details">
+                            <h2 class="overall-label">Overall ATS Score</h2>
+                            <p class="score-status">
+                                {% if result.score < 50 %}
+                                    <span class="status-badge status-low">Needs Improvement</span>
+                                {% elif result.score < 75 %}
+                                    <span class="status-badge status-medium">Good Match</span>
+                                {% else %}
+                                    <span class="status-badge status-high">Excellent Match</span>
+                                {% endif %}
+                            </p>
+                            <p class="uploaded-filename">Analyzed: <strong>{{ result.filename }}</strong></p>
+                        </div>
+                    </div>
 
-                    <h3>Resume skills</h3>
-                    {% if result.resume_skills %}
-                        <p>{{ result.resume_skills | join(', ') }}</p>
-                    {% else %}
-                        <p><em>No skills detected in resume.</em></p>
-                    {% endif %}
+                    <!-- Subscores Breakdown Grid -->
+                    <div class="subscores-grid">
+                        <div class="card subscore-item">
+                            <div class="subscore-header">
+                                <span class="subscore-name">Skill Keyword Match</span>
+                                <span class="subscore-val">{{ result.sub_scores.skills }}%</span>
+                            </div>
+                            <div class="progress-bar-container">
+                                <div class="progress-bar" style="width: {{ result.sub_scores.skills }}%; background: #06b6d4;"></div>
+                            </div>
+                            <p class="subscore-desc">Percentage of skills matching the job description</p>
+                        </div>
 
-                    <h3>Job description skills</h3>
-                    {% if result.jd_skills %}
-                        <p>{{ result.jd_skills | join(', ') }}</p>
-                    {% else %}
-                        <p><em>No skills detected in job description.</em></p>
-                    {% endif %}
+                        <div class="card subscore-item">
+                            <div class="subscore-header">
+                                <span class="subscore-name">Semantic Similarity</span>
+                                <span class="subscore-val">{{ result.sub_scores.semantic }}%</span>
+                            </div>
+                            <div class="progress-bar-container">
+                                <div class="progress-bar" style="width: {{ result.sub_scores.semantic }}%; background: #a855f7;"></div>
+                            </div>
+                            <p class="subscore-desc">Relevance of wording and context (TF-IDF)</p>
+                        </div>
 
-                    <h3>Missing skills</h3>
-                    {% if result.missing_skills %}
-                        <ul>
-                        {% for s in result.missing_skills %}
-                            <li>{{ s }}</li>
-                        {% endfor %}
-                        </ul>
-                    {% else %}
-                        <p><em>None — your resume covers the listed skills.</em></p>
-                    {% endif %}
-                </div>
+                        <div class="card subscore-item">
+                            <div class="subscore-header">
+                                <span class="subscore-name">Resume Structure</span>
+                                <span class="subscore-val">{{ result.sub_scores.structure }}%</span>
+                            </div>
+                            <div class="progress-bar-container">
+                                <div class="progress-bar" style="width: {{ result.sub_scores.structure }}%; background: #10b981;"></div>
+                            </div>
+                            <p class="subscore-desc">Presence of essential sections and format check</p>
+                        </div>
+                    </div>
+
+                    <!-- Tabbed Detailed Breakdown Section -->
+                    <div class="card details-card">
+                        <div class="tabs-header">
+                            <button class="tab-btn active" data-tab="overview">Overview & Tips</button>
+                            <button class="tab-btn" data-tab="skills">Skills Gap</button>
+                            <button class="tab-btn" data-tab="structure">Resume Health</button>
+                        </div>
+
+                        <!-- Tab 1: Overview & Recommendations -->
+                        <div class="tab-content active" id="tab-overview">
+                            <h3 class="tab-title">Optimization Roadmap</h3>
+                            {% if result.suggestions %}
+                                <ul class="recommendation-list">
+                                    {% for suggestion in result.suggestions %}
+                                        <li class="recommendation-item">
+                                            <div class="recommendation-icon">
+                                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                    <circle cx="12" cy="12" r="10"></circle>
+                                                    <polyline points="12 16 12 12 12 10"></polyline>
+                                                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                                                </svg>
+                                            </div>
+                                            <div class="recommendation-text">{{ suggestion }}</div>
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            {% else %}
+                                <div class="empty-state">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="1.5" style="width: 48px; height: 48px; margin-bottom: 8px;">
+                                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                        <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                                    </svg>
+                                    <p>Your resume is fully optimized! No critical recommendations found.</p>
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Tab 2: Skills Gap -->
+                        <div class="tab-content" id="tab-skills">
+                            <h3 class="tab-title">Skills Gap Analysis</h3>
+                            
+                            <!-- Missing Skills -->
+                            <div class="skills-section">
+                                <h4 class="skills-subtitle subtitle-missing">
+                                    <span class="indicator indicator-missing"></span>
+                                    Missing Skills ({{ result.missing_skills | length }})
+                                </h4>
+                                {% if result.missing_skills %}
+                                    <div class="badge-container">
+                                        {% for s in result.missing_skills %}
+                                            <span class="skill-badge badge-missing">{{ s }}</span>
+                                        {% endfor %}
+                                    </div>
+                                    <p class="skills-hint">Tip: Add these exact keywords to your projects or work experience sections if you possess them.</p>
+                                {% else %}
+                                    <p class="empty-list-text">None! Your resume covers all key skills identified in the job description.</p>
+                                {% endif %}
+                            </div>
+
+                            <!-- Matched Skills -->
+                            <div class="skills-section">
+                                <h4 class="skills-subtitle subtitle-matched">
+                                    <span class="indicator indicator-matched"></span>
+                                    Matched Skills ({{ (result.jd_skills | length) - (result.missing_skills | length) }})
+                                </h4>
+                                {% if result.resume_skills %}
+                                    <div class="badge-container">
+                                        {% for s in result.resume_skills %}
+                                            {% if s in result.jd_skills %}
+                                                <span class="skill-badge badge-matched">{{ s }}</span>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </div>
+                                {% else %}
+                                    <p class="empty-list-text">No matching skills detected from the job description requirements.</p>
+                                {% endif %}
+                            </div>
+
+                            <!-- Other Skills Found in Resume -->
+                            <div class="skills-section">
+                                <h4 class="skills-subtitle subtitle-other">
+                                    <span class="indicator indicator-other"></span>
+                                    Additional Skills Detected ({{ result.resume_skills | length }})
+                                </h4>
+                                {% if result.resume_skills %}
+                                    <div class="badge-container">
+                                        {% for s in result.resume_skills %}
+                                            <span class="skill-badge badge-other">{{ s }}</span>
+                                        {% endfor %}
+                                    </div>
+                                {% else %}
+                                    <p class="empty-list-text">No additional skills detected in your resume.</p>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- Tab 3: Resume Health Check -->
+                        <div class="tab-content" id="tab-structure">
+                            <h3 class="tab-title">Resume Section Checklist</h3>
+                            <p class="tab-desc">ATS algorithms search for specific section headers. Make sure your layout contains these standard elements:</p>
+                            
+                            <ul class="checklist">
+                                <li class="checklist-item {% if result.detected_sections.contact_info %}checked{% else %}unchecked{% endif %}">
+                                    <span class="checklist-status-icon"></span>
+                                    <div class="checklist-content">
+                                        <span class="checklist-label">Contact Information</span>
+                                        <p class="checklist-desc">Presence of phone number, email address, or online profile links</p>
+                                    </div>
+                                </li>
+                                <li class="checklist-item {% if result.detected_sections.experience %}checked{% else %}unchecked{% endif %}">
+                                    <span class="checklist-status-icon"></span>
+                                    <div class="checklist-content">
+                                        <span class="checklist-label">Work Experience</span>
+                                        <p class="checklist-desc">History of jobs, internships, or professional engagements</p>
+                                    </div>
+                                </li>
+                                <li class="checklist-item {% if result.detected_sections.education %}checked{% else %}unchecked{% endif %}">
+                                    <span class="checklist-status-icon"></span>
+                                    <div class="checklist-content">
+                                        <span class="checklist-label">Education Section</span>
+                                        <p class="checklist-desc">University degrees, certifications, or academic background</p>
+                                    </div>
+                                </li>
+                                <li class="checklist-item {% if result.detected_sections.skills %}checked{% else %}unchecked{% endif %}">
+                                    <span class="checklist-status-icon"></span>
+                                    <div class="checklist-content">
+                                        <span class="checklist-label">Dedicated Skills Area</span>
+                                        <p class="checklist-desc">A structured area listing core capabilities or keywords</p>
+                                    </div>
+                                </li>
+                                <li class="checklist-item {% if result.detected_sections.projects %}checked{% else %}unchecked{% endif %}">
+                                    <span class="checklist-status-icon"></span>
+                                    <div class="checklist-content">
+                                        <span class="checklist-label">Projects Section</span>
+                                        <p class="checklist-desc">Demonstration of expertise via practical build or research items</p>
+                                    </div>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </section>
             {% endif %}
         {% endif %}
-    </div>
+    </main>
+
+    <footer class="app-footer">
+        <p>&copy; 2026 AI Resume Analyser & ATS Optimizer. Designed for maximum job matching accuracy.</p>
+    </footer>
 
     <script>
-        // show selected file name(s)
+        // Tab switching logic
+        const tabs = document.querySelectorAll('.tab-btn');
+        const contents = document.querySelectorAll('.tab-content');
+
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                // remove active class from all tabs
+                tabs.forEach(t => t.classList.remove('active'));
+                // add active to clicked tab
+                tab.classList.add('active');
+
+                // hide all contents
+                contents.forEach(c => c.classList.remove('active'));
+                // show targeted content
+                const tabId = `tab-${tab.dataset.tab}`;
+                document.getElementById(tabId).classList.add('active');
+            });
+        });
+
+        // Drag and Drop File Upload Styling and Behavior
+        const dropzone = document.getElementById('dropzone');
         const fileInput = document.getElementById('resume');
         const fileList = document.getElementById('fileList');
-        if (fileInput) {
-            fileInput.addEventListener('change', (e) => {
-                const files = Array.from(e.target.files || []);
-                if (files.length === 0) {
-                    fileList.innerHTML = '';
-                    return;
+
+        if (dropzone && fileInput) {
+            // Highlight drop area when dragging file over it
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropzone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    dropzone.classList.add('drag-active');
+                }, false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    dropzone.classList.remove('drag-active');
+                }, false);
+            });
+
+            // Handle dropped files
+            dropzone.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                if (files.length) {
+                    fileInput.files = files;
+                    updateFileLabel(files[0].name);
                 }
-                fileList.innerHTML = files.map(f => `<p>${f.name}</p>`).join('');
+            });
+
+            // Handle file input selection change
+            fileInput.addEventListener('change', (e) => {
+                const files = e.target.files;
+                if (files.length) {
+                    updateFileLabel(files[0].name);
+                }
+            });
+
+            function updateFileLabel(name) {
+                fileList.innerHTML = `
+                    <div class="file-badge">
+                        <svg class="file-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                        </svg>
+                        <span>${name}</span>
+                    </div>
+                `;
+            }
+        }
+
+        // Show spinner on submit
+        const form = document.getElementById('analyseForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const btnSpinner = document.getElementById('btnSpinner');
+
+        if (form) {
+            form.addEventListener('submit', () => {
+                submitBtn.disabled = true;
+                submitBtn.querySelector('.btn-text').textContent = 'Analyzing Resume...';
+                btnSpinner.classList.add('show');
             });
         }
     </script>
